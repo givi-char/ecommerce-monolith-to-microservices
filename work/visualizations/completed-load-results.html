@@ -1,0 +1,150 @@
+<div id="completed-load-results" data-viz-composition>
+  <h1>დასრულებული დატვირთვის ტესტები</h1>
+  <p class="text-muted">ნაჩვენებია ბოლო სრულად დასრულებული capacity suite (2026-12-02) და თითო სერვისის 600 მოთხოვნა/წმ ტესტები. 2026-12-03-ის შეწყვეტილი გაშვებები შეჯამებაში არ ითვლება.</p>
+  <div class="viz-grid">
+    <div class="card viz-stat"><div class="text-muted">სრული suite</div><div class="viz-stat-value">224,100 / 224,100</div><div class="text-muted">მოთხოვნა გაიგზავნა · 5/5 პროფილი PASS</div></div>
+    <div class="card viz-stat"><div class="text-muted">სრული suite-ის ჩავარდნა / გამოტოვება</div><div class="viz-stat-value">0 / 0</div><div class="text-muted">ყველა 5 პროფილი წარმატებით დასრულდა</div></div>
+    <div class="card viz-stat"><div class="text-muted">1000 ვირტუალური მომხმარებლის პიკი</div><div class="viz-stat-value">0 HTTP ჩავარდნა</div><div class="text-muted">p95 ზღვარი spike-სა და recovery-ზე გადაცდა</div></div>
+  </div>
+
+  <section id="capacity-profile-p95" data-viz-composition>
+    <div data-viz-container></div>
+    <script type="application/json" data-viz-chart>
+      {
+        "id": "capacity-profile-p95",
+        "title": "სრული capacity suite — პროფილის მაქსიმალური p95",
+        "description": "თითო პროფილის ყველა ეტაპიდან უმაღლესი p95 შეყოვნება. ხაზი აღნიშნავს 1000 მილიწამის ზღვარს.",
+        "summary": "ყველა პროფილი გავლილია; spike პროფილის მაქსიმალური p95 იყო 734 ms.",
+        "height": 320,
+        "columns": ["profile", "p95_ms", "requests", "profile_status"],
+        "rows": [
+          ["Ramp", 323.2935, 44000, "PASS"],
+          ["Sudden spike", 733.6431, 41500, "PASS"],
+          ["Waves", 82.9526, 41000, "PASS"],
+          ["Large pages", 22.6655, 7600, "PASS"],
+          ["Sustained 5 min", 20.2243, 90000, "PASS"]
+        ],
+        "spec": {
+          "type": "horizontalBar",
+          "y": "profile",
+          "x": "p95_ms",
+          "xLabel": "მაქსიმალური p95 (ms)",
+          "showValues": true,
+          "sortOrder": "descending",
+          "referenceLines": [{"axis": "x", "value": 1000, "label": "ზღვარი 1,000 ms"}],
+          "tooltipFields": [
+            {"field": "requests", "label": "მოთხოვნები"},
+            {"field": "profile_status", "label": "შედეგი"}
+          ]
+        }
+      }
+    </script>
+  </section>
+
+  <section id="service-600rps-outcomes" data-viz-composition>
+    <div data-viz-container></div>
+    <script type="application/json" data-viz-chart>
+      {
+        "id": "service-600rps-outcomes",
+        "title": "სერვისების ტესტი — 600 მოთხოვნა/წმ, 120 წამი",
+        "description": "თითო სერვისისთვის 72,000 მოთხოვნა იყო დაგეგმილი. წარმატებული, ჩავარდნილი და გენერატორში გაუშვებელი მოთხოვნები ჯამში დაგეგმილ რაოდენობას უდრის.",
+        "summary": "Product, Inventory და User ყველა მოთხოვნას ემსახურა. Gateway-ზე 4,527 მოთხოვნა გამოტოვდა.",
+        "height": 320,
+        "columns": ["service", "successful", "failed", "not_sent"],
+        "rows": [
+          ["Product", 72000, 0, 0],
+          ["Inventory", 72000, 0, 0],
+          ["User", 72000, 0, 0],
+          ["Order", 72000, 0, 0],
+          ["API Gateway", 67473, 0, 4527]
+        ],
+        "spec": {
+          "type": "horizontalStackedBar",
+          "y": "service",
+          "x": ["successful", "failed", "not_sent"],
+          "xLabel": "მოთხოვნების რაოდენობა",
+          "showValues": false
+        }
+      }
+    </script>
+  </section>
+
+  <section id="service-600rps-p95" data-viz-composition>
+    <div data-viz-container></div>
+    <script type="application/json" data-viz-chart>
+      {
+        "id": "service-600rps-p95",
+        "title": "სერვისების p95 შეყოვნება",
+        "description": "600 მოთხოვნა/წმ ტესტის p95 შეყოვნება მილიწამებში. ხაზი აღნიშნავს 1000 მილიწამის მისაღებ ზღვარს.",
+        "summary": "Product, Inventory და User 1000 ms ზღვარშია. Order და API Gateway ზღვარს აჭარბებს.",
+        "height": 320,
+        "columns": ["service", "p95_ms", "planned", "requests", "failed", "dropped", "status"],
+        "rows": [
+          ["Product", 138.6766, 72000, 72000, 0, 0, "PASS"],
+          ["Inventory", 27.7815, 72000, 72000, 0, 0, "PASS"],
+          ["User", 12.3488, 72000, 72000, 0, 0, "PASS"],
+          ["Order", 1388.2389, 72000, 72000, 0, 0, "FAIL: p95 > 1000 ms"],
+          ["API Gateway", 2480.3104, 72000, 67473, 0, 4527, "FAIL: p95 and generator drops"]
+        ],
+        "spec": {
+          "type": "horizontalBar",
+          "y": "service",
+          "x": "p95_ms",
+          "xLabel": "p95 შეყოვნება (ms)",
+          "showValues": true,
+          "referenceLines": [{"axis": "x", "value": 1000, "label": "ზღვარი 1,000 ms"}],
+          "tooltipFields": [
+            {"field": "planned", "label": "დაგეგმილი"},
+            {"field": "requests", "label": "მიღებული"},
+            {"field": "failed", "label": "ჩავარდნილი"},
+            {"field": "dropped", "label": "გამოტოვებული"},
+            {"field": "status", "label": "შედეგი"}
+          ]
+        }
+      }
+    </script>
+  </section>
+  <section id="k6-1000vu-p95" data-viz-composition>
+    <div data-viz-container></div>
+    <script type="application/json" data-viz-chart>
+      {
+        "id": "k6-1000vu-p95",
+        "title": "1000 ვირტუალური მომხმარებლის უეცარი პიკი",
+        "description": "k6 გაშვება 2026-12-02: 10 მომხმარებლის baseline, 1000-მდე აწევა, 120 წამი პიკზე და 360 წამი აღდგენის ფაზა. HTTP ჩავარდნა ყველა ფაზაში 0 იყო.",
+        "summary": "Spike p95 იყო 2571 ms (ზღვარი 1000 ms); recovery p95 იყო 624 ms (ზღვარი 500 ms). ყველა დაგეგმილი latency ზღვარი ვერ დაკმაყოფილდა.",
+        "height": 280,
+        "columns": ["phase", "p95_ms", "requests", "failures", "threshold_ms", "result"],
+        "rows": [
+          ["Baseline · 10 VU", 57.4802, 305, 0, 500, "PASS"],
+          ["Spike · up to 1000 VU", 2570.6755, 57878, 0, 1000, "FAIL: latency"],
+          ["Recovery · 10 VU", 623.7438, 3808, 0, 500, "FAIL: latency"]
+        ],
+        "spec": {
+          "type": "horizontalBar",
+          "y": "phase",
+          "x": "p95_ms",
+          "xLabel": "p95 შეყოვნება (ms)",
+          "showValues": true,
+          "referenceLines": [
+            {"axis": "x", "value": 500, "label": "ზღვარი 500 ms"},
+            {"axis": "x", "value": 1000, "label": "Spike ზღვარი 1,000 ms"}
+          ],
+          "tooltipFields": [
+            {"field": "requests", "label": "მოთხოვნები"},
+            {"field": "failures", "label": "HTTP ჩავარდნები"},
+            {"field": "threshold_ms", "label": "ფაზის p95 ზღვარი (ms)"},
+            {"field": "result", "label": "შედეგი"}
+          ]
+        }
+      }
+    </script>
+  </section>  <p class="text-muted">სრული suite-ის გრაფიკი აჩვენებს თითოეული პროფილის ყველაზე მაღალ ეტაპობრივ p95-ს, არა ეტაპების საშუალოს. სერვისების ტესტები სხვადასხვა სრულად დასრულებული გაშვებიდანაა.</p>
+</div>
+<script type="module">
+  import { mountChart } from "https://persistent.oaistatic.com/plugins/visualize/charts/1.8.1/element.js";
+  for (const id of ["capacity-profile-p95", "service-600rps-outcomes", "service-600rps-p95", "k6-1000vu-p95"]) {
+    const root = document.getElementById(id);
+    const config = JSON.parse(root.querySelector("[data-viz-chart]").textContent);
+    mountChart(root.querySelector("[data-viz-container]"), config);
+  }
+</script>

@@ -1,0 +1,97 @@
+<div id="hpa-pod-scaling-view">
+  <style>
+    #hpa-pod-scaling-view { color: var(--foreground); display: grid; gap: 1rem; }
+    #hpa-pod-scaling-view h1, #hpa-pod-scaling-view h2, #hpa-pod-scaling-view p { margin: 0; }
+    #hpa-pod-scaling-view .muted { color: var(--muted-foreground); }
+    #hpa-pod-scaling-view .flow, #hpa-pod-scaling-view .pod-row, #hpa-pod-scaling-view .controls { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
+    #hpa-pod-scaling-view .flow { justify-content: center; }
+    #hpa-pod-scaling-view .node { display: grid; gap: .35rem; justify-items: center; min-width: 9rem; padding: .8rem; border-radius: .75rem; background: var(--muted); }
+    #hpa-pod-scaling-view .arrow { color: var(--muted-foreground); font-size: 1.4rem; }
+    #hpa-pod-scaling-view .pod-row { justify-content: center; min-height: 4.2rem; }
+    #hpa-pod-scaling-view .pod { display: grid; place-items: center; width: 3.8rem; height: 3.1rem; border-radius: .55rem; background: color-mix(in srgb, var(--viz-series-1) 18%, var(--card)); color: var(--foreground); border-bottom: 3px solid var(--viz-series-1); font-size: .85rem; }
+    #hpa-pod-scaling-view .pod.new { animation: pod-in .35s ease-out; }
+    @keyframes pod-in { from { transform: translateY(.7rem) scale(.8); opacity: .2; } to { transform: translateY(0) scale(1); opacity: 1; } }
+    #hpa-pod-scaling-view .controls { justify-content: space-between; }
+    #hpa-pod-scaling-view input[type=range] { flex: 1 1 15rem; accent-color: var(--primary); }
+    #hpa-pod-scaling-view select { max-width: 100%; }
+    #hpa-pod-scaling-view .stat { font-variant-numeric: tabular-nums; }
+    #hpa-pod-scaling-view .meter { height: .55rem; width: 100%; background: var(--muted); border-radius: 1rem; overflow: hidden; }
+    #hpa-pod-scaling-view .meter > span { display: block; height: 100%; background: var(--viz-series-1); transition: width .35s ease; }
+    #hpa-pod-scaling-view .note { padding: .8rem; background: var(--muted); border-radius: .6rem; }
+    @media (prefers-reduced-motion: reduce) { #hpa-pod-scaling-view *, #hpa-pod-scaling-view *::before { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  </style>
+  <h1>როგორ ცვლის HPA Pod-ების რაოდენობას</h1>
+  <div class="controls">
+    <label class="form-label" for="hpa-service">სერვისი</label>
+    <select class="form-select" id="hpa-service">
+      <option value="product">Product Service</option>
+      <option value="inventory">Inventory Service</option>
+      <option value="user">User Service</option>
+      <option value="order">Order Service</option>
+      <option value="gateway">API Gateway</option>
+    </select>
+  </div>
+  <div class="controls">
+    <label class="form-label" for="hpa-load">საშუალო CPU / CPU request: <strong id="hpa-load-value" class="stat">30%</strong></label>
+    <input id="hpa-load" class="form-range" type="range" min="0" max="210" step="5" value="30" aria-label="საშუალო CPU პროცენტად CPU request-თან შედარებით">
+  </div>
+  <div class="flow" role="img" aria-label="მოთხოვნები Gateway-ს გავლით მიდის Kubernetes Service-ზე, რომელიც მზად Pod-ებს შორის ანაწილებს">
+    <div class="node"><strong>მომხმარებლები</strong><span class="muted">მოთხოვნები</span></div><span class="arrow" aria-hidden="true">→</span>
+    <div class="node"><strong>API Gateway</strong><span class="muted">3 Pod · ამჟამინდელი კონფიგურაცია</span></div><span class="arrow" aria-hidden="true">→</span>
+    <div class="node"><strong id="service-label">Product Service</strong><span class="muted">Kubernetes Service</span></div><span class="arrow" aria-hidden="true">→</span>
+    <div class="node"><strong>მზად Pod-ებზე</strong><span class="muted">მოთხოვნების გადანაწილება</span></div>
+  </div>
+  <div class="controls stat">
+    <span>HPA მიზანი: <strong id="hpa-target">15%</strong></span>
+    <span>რეპლიკები: <strong id="hpa-replicas">3 → 3</strong></span>
+    <span>CPU მიზანთან: <strong id="hpa-ratio">2.0×</strong></span>
+  </div>
+  <div class="meter" role="progressbar" aria-label="CPU გამოყენება HPA მიზანთან მიმართებით" aria-valuemin="0" aria-valuemax="300" aria-valuenow="200"><span id="hpa-meter" style="width: 66.7%"></span></div>
+  <div id="hpa-pods" class="pod-row" role="img" aria-label="ამჟამად სამი Pod ჩანს"><div class="pod">Pod 1</div><div class="pod">Pod 2</div><div class="pod">Pod 3</div></div>
+  <p id="hpa-explanation" class="note">Product Service: მინიმუმი და მაქსიმუმი ორივე 3-ია; ამიტომ HPA დატვირთვის მიუხედავად რაოდენობას ვერ შეცვლის.</p>
+  <p class="muted">შენიშვნა: სლაიდერი საილუსტრაციოდ ცვლის CPU-ის საშუალო გამოყენებას CPU request-თან მიმართებით. რეალური მოთხოვნების მოცულობა და CPU ერთმანეთის ტოლი არ არის; თითოეული სერვისი დამოუკიდებლად იზრდება.</p>
+  <script>
+    (() => {
+      const root = document.getElementById('hpa-pod-scaling-view');
+      const configs = {
+        product: {label:'Product Service', min:3, max:3, target:15, down:'60 წმ სტაბილიზაცია; მაქს. 1 Pod/60 წმ'},
+        inventory: {label:'Inventory Service', min:2, max:3, target:70, down:'60 წმ სტაბილიზაცია; მაქს. 1 Pod/60 წმ'},
+        user: {label:'User Service', min:2, max:3, target:70, down:'60 წმ სტაბილიზაცია; მაქს. 1 Pod/60 წმ'},
+        order: {label:'Order Service', min:2, max:3, target:70, down:'60 წმ სტაბილიზაცია; მაქს. 1 Pod/60 წმ'},
+        gateway: {label:'API Gateway', min:3, max:3, target:15, down:'60 წმ სტაბილიზაცია; მაქს. 1 Pod/60 წმ'}
+      };
+      const select = root.querySelector('#hpa-service');
+      const slider = root.querySelector('#hpa-load');
+      let lastCount = 0;
+      function update() {
+        const cfg = configs[select.value];
+        const cpu = Number(slider.value);
+        const current = Math.max(cfg.min, Math.min(cfg.max, lastCount || cfg.min));
+        const desired = Math.max(cfg.min, Math.min(cfg.max, Math.ceil(current * cpu / cfg.target)));
+        root.querySelector('#service-label').textContent = cfg.label;
+        root.querySelector('#hpa-target').textContent = cfg.target + '% CPU request-ზე';
+        root.querySelector('#hpa-load-value').textContent = cpu + '%';
+        root.querySelector('#hpa-replicas').textContent = current + ' → ' + desired;
+        root.querySelector('#hpa-ratio').textContent = (cpu / cfg.target).toFixed(1) + '×';
+        const pct = Math.min(100, cpu / cfg.target * 100);
+        root.querySelector('#hpa-meter').style.width = pct + '%';
+        const meter = root.querySelector('.meter'); meter.setAttribute('aria-valuenow', String(Math.round(pct)));
+        const podRow = root.querySelector('#hpa-pods');
+        podRow.replaceChildren(...Array.from({length:desired}, (_,i) => {
+          const pod = document.createElement('div'); pod.className = 'pod' + (desired > current && i >= current ? ' new' : ''); pod.textContent = 'Pod ' + (i + 1); return pod;
+        }));
+        podRow.setAttribute('aria-label', desired + ' Pod მზად არის მოთხოვნების მისაღებად');
+        let text;
+        if (cfg.min === cfg.max) text = cfg.label + ': მინიმუმი და მაქსიმუმი ორივე ' + cfg.max + '-ია; ამიტომ HPA დატვირთვის მიუხედავად რაოდენობას ვერ შეცვლის.';
+        else if (desired > current) text = 'CPU ზღვარს აჭარბებს: HPA ითვლის სასურველ რეპლიკებს (ceil(' + current + ' × ' + cpu + '% / ' + cfg.target + '%)) და ზრდის ' + desired + '-მდე. scale-up პოლიტიკა: 0 წმ სტაბილიზაცია; მაქს. +1 Pod ყოველ 5 წმ-ში. ახალი Pod ტრაფიკს readiness-ის შემდეგ მიიღებს.';
+        else if (desired < current) text = 'CPU შემცირდა: HPA რაოდენობას მინიმუმ ' + cfg.min + '-მდე ამცირებს. scale-down-ს აქვს ' + cfg.down + ' — შემცირება ზრდაზე ნელა ხდება.';
+        else text = 'მიმდინარე CPU-ზე რაოდენობა უცვლელია (' + desired + ' Pod). თუ მოთხოვნები გაიზარდა და CPU მიზანს გადააჭარბა, HPA ახალ Pod-ს დაამატებს; Kubernetes Service მზად Pod-ებზე გადაანაწილებს ტრაფიკს.';
+        root.querySelector('#hpa-explanation').textContent = text;
+        lastCount = desired;
+      }
+      select.addEventListener('change', () => { lastCount = 0; update(); });
+      slider.addEventListener('input', update);
+      update();
+    })();
+  </script>
+</div>

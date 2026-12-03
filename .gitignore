@@ -48,3 +48,7 @@ Code Citations.md
 copilot-instructions.md
 
 /database/backups/
+
+# Local visualization server state and compiled profiling helper
+/work/visualizations/server-state.json
+/work/jfr-classes/
