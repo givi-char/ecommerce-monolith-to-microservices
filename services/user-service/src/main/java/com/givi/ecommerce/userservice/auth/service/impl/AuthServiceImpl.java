@@ -39,6 +39,7 @@ public class AuthServiceImpl implements AuthService {
     private final JwtUtil jwtUtil;
     private final RefreshTokenService refreshTokenService;
     private final SecurityProperties securityProperties;
+    private final com.givi.ecommerce.userservice.auth.service.LoginStateService loginState;
 
     public AuthServiceImpl(
             UserRepository userRepository,
@@ -46,7 +47,8 @@ public class AuthServiceImpl implements AuthService {
             AuthenticationManager authenticationManager,
             JwtUtil jwtUtil,
             RefreshTokenService refreshTokenService,
-            SecurityProperties securityProperties
+            SecurityProperties securityProperties,
+            com.givi.ecommerce.userservice.auth.service.LoginStateService loginState
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -54,6 +56,7 @@ public class AuthServiceImpl implements AuthService {
         this.jwtUtil = jwtUtil;
         this.refreshTokenService = refreshTokenService;
         this.securityProperties = securityProperties;
+        this.loginState = loginState;
     }
 
     @Override
@@ -117,9 +120,14 @@ public class AuthServiceImpl implements AuthService {
                     )
             );
 
+        } catch (org.springframework.security.authentication.AuthenticationServiceException exception) {
+            // A database/backend failure is not evidence of a wrong password.
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                    "Authentication is temporarily unavailable", exception);
         } catch (AuthenticationException exception) {
 
-            if (user != null) {
+            if (user != null && exception instanceof org.springframework.security.authentication.BadCredentialsException) {
                 handleFailedLogin(user);
             }
 
@@ -136,16 +144,13 @@ public class AuthServiceImpl implements AuthService {
                         )
                 );
 
-        if (user.getStatus() != UserStatus.ACTIVE) {
+        if (user.getStatus() != UserStatus.ACTIVE || isAccountLocked(user)) {
             throw new InvalidCredentialsException(
                     "User account is not active"
             );
         }
 
-        user.setFailedLoginAttempts(0);
-        user.setLockedUntil(null);
-
-        userRepository.save(user);
+        if(!loginState.succeeded(user.getId()))throw new InvalidCredentialsException("Account is inactive or locked");
 
         return createAuthenticationResponse(user);
     }
@@ -170,7 +175,7 @@ public class AuthServiceImpl implements AuthService {
                         )
                 );
 
-        if (user.getStatus() != UserStatus.ACTIVE) {
+        if (user.getStatus() != UserStatus.ACTIVE || isAccountLocked(user)) {
             throw new InvalidRefreshTokenException(
                     "User account is not active"
             );
@@ -189,32 +194,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private void handleFailedLogin(User user) {
-
-        int currentAttempts =
-                user.getFailedLoginAttempts() == null
-                        ? 0
-                        : user.getFailedLoginAttempts();
-
-        int newAttempts =
-                currentAttempts + 1;
-
-        user.setFailedLoginAttempts(
-                newAttempts
-        );
-
-        if (newAttempts
-                >= securityProperties.getMaxFailedAttempts()) {
-
-            user.setLockedUntil(
-                    LocalDateTime.now()
-                            .plusMinutes(
-                                    securityProperties
-                                            .getLockoutDurationMinutes()
-                            )
-            );
-        }
-
-        userRepository.save(user);
+        loginState.failed(user.getId());
     }
 
     private boolean isAccountLocked(User user) {
@@ -228,11 +208,6 @@ public class AuthServiceImpl implements AuthService {
 
             return true;
         }
-
-        user.setLockedUntil(null);
-        user.setFailedLoginAttempts(0);
-
-        userRepository.save(user);
 
         return false;
     }

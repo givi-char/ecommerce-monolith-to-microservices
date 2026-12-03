@@ -1,0 +1,56 @@
+# Opt-in profile for bounded resources, internal monitoring and load testing.
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          default-filters:
+            - RemoveRequestHeader=X-Service-Key
+          httpclient:
+            connect-timeout: 1000
+          # Let an autoscaled downstream finish its bounded queue while keeping
+          # a 1-second margin under the external 10-second client timeout.
+          response-timeout: ${GATEWAY_RESPONSE_TIMEOUT:9s}
+            pool:
+              type: fixed
+              max-connections: 512
+              acquire-timeout: 1000
+              max-idle-time: 2s
+              max-life-time: 5s
+
+
+server:
+
+  shutdown: graceful
+spring.lifecycle.timeout-per-shutdown-phase: 25s
+
+management:
+  server:
+    port: ${MANAGEMENT_SERVER_PORT:9091}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        jvm.gc.pause: true
+      slo:
+        http.server.requests: 100ms,250ms,500ms,1s,3s
+
+logging:
+  level:
+    root: INFO
+    org.hibernate.SQL: WARN
+

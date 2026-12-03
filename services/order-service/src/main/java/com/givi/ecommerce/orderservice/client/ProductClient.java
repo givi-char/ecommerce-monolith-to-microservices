@@ -8,6 +8,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 
 @Component
 public class ProductClient {
@@ -16,11 +17,14 @@ public class ProductClient {
 
     public ProductClient(
             @Value("${services.product.base-url}")
-            String productBaseUrl
+            String productBaseUrl,
+            RestClient.Builder builder,
+            HttpComponentsClientHttpRequestFactory serviceRequestFactory
     ) {
         this.restClient =
-                RestClient.builder()
+                builder
                         .baseUrl(productBaseUrl)
+                        .requestFactory(serviceRequestFactory)
                         .build();
     }
 
@@ -32,7 +36,7 @@ public class ProductClient {
                     restClient
                             .get()
                             .uri(
-                                    "/api/v1/products/{productId}",
+                                    "/api/v1/products/{productId}?fresh=true",
                                     productId
                             )
                             .retrieve()

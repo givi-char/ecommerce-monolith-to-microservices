@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: redis}
+  template:
+    metadata:
+      labels: {app: redis}
+    spec:
+      containers:
+        - name: redis
+          image: redis:8.2-alpine
+          args: ["redis-server", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+          ports:
+            - {containerPort: 6379}
+          resources:
+            requests: {cpu: "50m", memory: "64Mi"}
+            limits: {cpu: "500m", memory: "192Mi"}
+          readinessProbe:
+            timeoutSeconds: 10
+            exec: {command: ["redis-cli", "ping"]}
+            periodSeconds: 10
+          livenessProbe:
+            # Observe the process socket without spawning a probe process under
+            # memory pressure. Readiness/startup still verify Redis protocol.
+            timeoutSeconds: 3
+            tcpSocket: {port: 6379}
+            periodSeconds: 15
+            failureThreshold: 5
+          startupProbe:
+            exec: {command: ["redis-cli", "ping"]}
+            timeoutSeconds: 3
+            periodSeconds: 5
+            failureThreshold: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  selector: {app: redis}
+  ports:
+    - {port: 6379, targetPort: 6379}
+  type: ClusterIP

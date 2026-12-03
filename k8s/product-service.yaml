@@ -2,9 +2,14 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: product-service
-
 spec:
-  replicas: 1
+  replicas: 2
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
 
   selector:
     matchLabels:
@@ -12,71 +17,137 @@ spec:
 
   template:
     metadata:
+      annotations:
+        prometheus.io/scrape: "true"
       labels:
+        ecommerce.local/vertical-scaling: enabled
         app: product-service
-
     spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      volumes:
+        - name: temporary
+          emptyDir: {sizeLimit: 128Mi}
+      terminationGracePeriodSeconds: 45
       containers:
         - name: product-service
-          image: ecommerce-product-service:latest
+          image: ecommerce-product-service:catalog-pages-v4
           imagePullPolicy: Never
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - name: temporary
+              mountPath: /tmp
+          lifecycle:
+            preStop:
+              exec:
+                command: [sh, -c, "sleep 10"]
 
           ports:
+            - name: metrics
+              containerPort: 9091
             - containerPort: 8081
 
+          resizePolicy:
+            - resourceName: memory
+              restartPolicy: NotRequired
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "320Mi"
+            limits:
+              memory: "512Mi"
+
           env:
+            # Bound connection reuse; HTTP clients retire connections within
+            # 5 seconds, before the 10-second Pod drain completes.
+            - name: SERVER_TOMCAT_MAX_KEEP_ALIVE_REQUESTS
+              value: "100"
+            - name: INTERNAL_SERVICE_KEY
+              valueFrom:
+                secretKeyRef: {name: ecommerce-secrets, key: internal-service-key}
+            - name: USER_SERVICE_URL
+              value: http://user-service:8083
+            - name: SPRING_PROFILES_ACTIVE
+              value: performance
+            - name: JDK_JAVA_OPTIONS
+              value: "-Xms32m -Xmx128m -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=128m -XX:MaxDirectMemorySize=32m"
+            - name: DB_POOL_MAX
+              value: "16"
+            - name: DB_POOL_MIN
+              value: "8"
+            - name: HTTP_THREADS_MAX
+              value: "32"
+            - name: CATALOG_CACHE_TYPE
+              value: redis
+            - name: REDIS_HOST
+              value: redis
+            - name: INVENTORY_SERVICE_URL
+              value: http://inventory-service:8082
+
             - name: DB_HOST
-              value: host.minikube.internal
+              value: mysql
 
             - name: DB_PORT
               value: "3306"
 
             - name: DB_NAME
-              value: ecommerce
+              value: ecommerce_product
 
             - name: DB_USER
-              value: root
+              value: ecommerce_product_svc
 
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: ecommerce-secrets
-                  key: db-password
+                  key: product-isolated-db-password
 
             - name: SPRING_DATASOURCE_URL
-              value: "jdbc:mysql://host.minikube.internal:3306/ecommerce?sslMode=DISABLED&allowPublicKeyRetrieval=true"
+              value: "jdbc:mysql://mysql:3306/ecommerce_product?sslMode=DISABLED&allowPublicKeyRetrieval=true&useLocalSessionState=true&cachePrepStmts=true&prepStmtCacheSize=250&prepStmtCacheSqlLimit=2048"
 
           startupProbe:
-            tcpSocket:
-              port: 8081
-            periodSeconds: 5
+            timeoutSeconds: 3
+            httpGet:
+              path: /actuator/health/liveness
+              port: metrics
+            periodSeconds: 2
             failureThreshold: 60
 
           readinessProbe:
-            tcpSocket:
-              port: 8081
-            periodSeconds: 10
-            failureThreshold: 3
+            timeoutSeconds: 8
+            httpGet:
+              path: /actuator/health/readiness
+              port: metrics
+            periodSeconds: 5
+            failureThreshold: 6
 
           livenessProbe:
-            tcpSocket:
-              port: 8081
+            timeoutSeconds: 10
+            httpGet:
+              path: /actuator/health/liveness
+              port: metrics
             periodSeconds: 15
-            failureThreshold: 3
+            failureThreshold: 5
 
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: product-service
-
 spec:
   selector:
     app: product-service
-
   ports:
     - protocol: TCP
       port: 8081
       targetPort: 8081
-
   type: ClusterIP

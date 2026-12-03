@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "seed": 20261130,
+  "hotSet": 15000,
+  "requestDeadlineMs": 10000,
+  "arrivalLatenessMs": 200,
+  "maxInflight": 2500,
+  "p95LimitMs": 1000,
+  "profiles": [
+    {"name":"database-detail","stages":[
+      {"name":"database-baseline","rps":100,"seconds":20,"workload":"fresh-details","pageSize":20},
+      {"name":"database-medium","rps":300,"seconds":30,"workload":"fresh-details","pageSize":20},
+      {"name":"database-peak","rps":600,"seconds":45,"workload":"fresh-details","pageSize":20},
+      {"name":"database-recovery","rps":100,"seconds":60,"workload":"fresh-details","pageSize":20}]},
+    {"name":"ramp","stages":[
+      {"name":"baseline","rps":100,"seconds":20,"workload":"catalog","pageSize":20},
+      {"name":"medium","rps":300,"seconds":30,"workload":"catalog","pageSize":20},
+      {"name":"high","rps":600,"seconds":45,"workload":"catalog","pageSize":20},
+      {"name":"recovery","rps":100,"seconds":60,"workload":"catalog","pageSize":20}]},
+    {"name":"spike","stages":[
+      {"name":"baseline","rps":50,"seconds":20,"workload":"catalog","pageSize":20},
+      {"name":"sudden-peak","rps":600,"seconds":60,"workload":"catalog","pageSize":20},
+      {"name":"recovery","rps":50,"seconds":90,"workload":"catalog","pageSize":20}]},
+    {"name":"waves","stages":[
+      {"name":"baseline","rps":100,"seconds":20,"workload":"catalog","pageSize":20},
+      {"name":"peak-1","rps":500,"seconds":30,"workload":"catalog","pageSize":20},
+      {"name":"dip","rps":100,"seconds":30,"workload":"catalog","pageSize":20},
+      {"name":"peak-2","rps":500,"seconds":30,"workload":"catalog","pageSize":20},
+      {"name":"recovery","rps":100,"seconds":60,"workload":"catalog","pageSize":20}]},
+    {"name":"memory-pages","stages":[
+      {"name":"baseline","rps":20,"seconds":20,"workload":"pages","pageSize":20},
+      {"name":"large-pages","rps":50,"seconds":120,"workload":"pages","pageSize":100},
+      {"name":"recovery","rps":20,"seconds":60,"workload":"pages","pageSize":20}]},
+    {"name":"sustained-mix","stages":[
+      {"name":"steady-five-minutes","rps":300,"seconds":300,"workload":"catalog","pageSize":20}]}
+  ]
+}

@@ -23,7 +23,6 @@ target/
 *.log
 logs/
 
-.github
 .gitattributes
 ecommerce-backend.iml
 
@@ -47,4 +46,5 @@ debug.log
 
 Code Citations.md
 copilot-instructions.md
-/.github
+
+/database/backups/

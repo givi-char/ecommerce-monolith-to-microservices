@@ -10,7 +10,8 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class CategoryResponse {
+public class CategoryResponse implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
 
     private Long id;
     private String name;

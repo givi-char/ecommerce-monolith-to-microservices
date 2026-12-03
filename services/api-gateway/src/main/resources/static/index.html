@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Microservice Shop</title><link rel="stylesheet" href="/shop.css">
+  <script src="/shop.js" defer></script>
+</head>
+<body>
+<header><div><p class="eyebrow">BACHELOR THESIS · MICROSERVICES</p><h1>Microservice Shop</h1></div><span id="account">Guest</span></header>
+<main>
+  <p id="message" role="status" aria-live="polite">Loading catalog…</p>
+  <div class="layout">
+    <section aria-labelledby="catalog-title">
+      <div class="section-heading"><h2 id="catalog-title">Catalog</h2><form id="search-form"><label class="sr-only" for="search">Search products</label><input id="search" maxlength="100" placeholder="Search products"><button>Search</button></form></div>
+      <div id="products" class="products"></div>
+      <nav class="pagination" aria-label="Catalog pages"><button id="previous" type="button">Previous</button><span id="page-label"></span><button id="next" type="button">Next</button></nav>
+    </section>
+    <aside>
+      <section class="panel" id="auth-panel"><h2>Your account</h2>
+        <form id="login-form"><label>Email<input name="email" type="email" autocomplete="username" required maxlength="100"></label><label>Password<input name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="20"></label><button>Sign in</button></form>
+        <details><summary>Create an account</summary><form id="register-form"><label>Full name<input name="fullName" autocomplete="name" required minlength="3" maxlength="50"></label><label>Email<input name="email" type="email" autocomplete="email" required maxlength="100"></label><label>Password<input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="20"></label><small>8–20 characters, including upper/lowercase letters, a number and a symbol.</small><button>Create account</button></form></details>
+      </section>
+      <section class="panel" id="signed-in-panel" hidden><h2>Signed in</h2><p id="identity"></p><button id="logout" type="button" class="secondary">Sign out</button><button id="orders" type="button" class="secondary">View my orders</button></section>
+      <section class="panel"><h2>Your cart</h2><ul id="cart"></ul><p id="cart-total"></p><button id="checkout" type="button">Place order</button><p class="hint">Prices and stock are checked again before ordering. If a response is delayed, check the pending checkout before submitting another.</p><button id="retry-checkout" type="button" class="secondary" hidden>Check pending checkout</button></section>
+      <section class="panel" id="order-panel" hidden><h2>My orders</h2><ul id="order-list"></ul></section>
+    </aside>
+  </div>
+</main>
+<footer>Demonstration storefront. Online payments are not available.</footer>
+<template id="product-template"><article class="product"><div class="product-category"></div><h3></h3><p class="product-description"></p><div class="product-bottom"><strong class="price"></strong><button type="button">Add to cart</button></div></article></template>
+</body></html>

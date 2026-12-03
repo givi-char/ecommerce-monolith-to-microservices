@@ -69,7 +69,7 @@ config:
     full-name: ${TEST_ADMIN_FULL_NAME:Test Administrator}
   
   email:
-    shipping-team-email: ${TEST_SHIPPING_EMAIL}
+    shipping-team-email: ${TEST_SHIPPING_EMAIL:shipping@example.invalid}
 
 # ======================= EXTERNAL SERVICES =======================
 cloudinary:

@@ -18,11 +18,13 @@ public class JwtAuthenticationFilter
         extends OncePerRequestFilter {
 
     private final OrderJwtUtil orderJwtUtil;
+    private final AccountVerifier accounts;
 
     public JwtAuthenticationFilter(
-            OrderJwtUtil orderJwtUtil
+            OrderJwtUtil orderJwtUtil, AccountVerifier accounts
     ) {
         this.orderJwtUtil = orderJwtUtil;
+        this.accounts = accounts;
     }
 
     @Override
@@ -53,7 +55,10 @@ public class JwtAuthenticationFilter
         String token =
                 authorizationHeader.substring(7);
 
-        if (!orderJwtUtil.validateToken(token)) {
+        io.jsonwebtoken.Claims claims;
+        try {
+            claims = orderJwtUtil.parseClaims(token);
+        } catch (io.jsonwebtoken.JwtException | IllegalArgumentException exception) {
 
             filterChain.doFilter(
                     request,
@@ -63,15 +68,21 @@ public class JwtAuthenticationFilter
             return;
         }
 
-        Long userId =
-                orderJwtUtil.getUserId(token);
+        Number claimId = claims.get("userId", Number.class);
+        String email = claims.getSubject();
+        if (claimId == null || email == null || email.isBlank()) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+        Long userId = claimId.longValue();
 
-        String email =
-                orderJwtUtil.getEmail(token);
-
-        List<SimpleGrantedAuthority> authorities =
-                orderJwtUtil
-                        .getRoles(token)
+        AccountVerifier.Account current;
+        try { current=accounts.verify(authorizationHeader); }
+        catch(org.springframework.web.client.RestClientResponseException exception) {
+            response.setStatus(exception.getStatusCode().value()==401?401:503);return;
+        } catch(RuntimeException exception) {response.setStatus(503);return;}
+        if(!userId.equals(current.id())||!email.equals(current.email())){response.setStatus(401);return;}
+        List<SimpleGrantedAuthority> authorities = current.roles()
                         .stream()
                         .map(SimpleGrantedAuthority::new)
                         .toList();

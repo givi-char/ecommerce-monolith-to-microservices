@@ -50,9 +50,12 @@ public class InventoryServiceImpl implements InventoryService {
     ) {
         Inventory inventory = findInventoryForUpdate(productId);
 
-        inventory.setQuantity(
-                inventory.getQuantity() + request.getQuantity()
-        );
+        try {
+            inventory.setQuantity(Math.addExact(inventory.getQuantity(), request.getQuantity()));
+        } catch (ArithmeticException exception) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Stock quantity exceeds the supported maximum");
+        }
 
         Inventory updatedInventory =
                 inventoryRepository.save(inventory);

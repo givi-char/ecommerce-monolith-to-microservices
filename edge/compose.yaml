@@ -1,0 +1,21 @@
+services:
+  edge:
+    image: haproxy:3.2-alpine
+    container_name: ecommerce-edge
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:8090"
+      - "127.0.0.1:18090:8090"
+      - "127.0.0.1:18404:8404"
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    cpus: 1.0
+    mem_limit: 192m
+    networks:
+      minikube:
+        # Keep the node's reserved .2 address free across Docker restarts.
+        ipv4_address: 192.168.49.200
+networks:
+  minikube:
+    external: true
+    name: minikube

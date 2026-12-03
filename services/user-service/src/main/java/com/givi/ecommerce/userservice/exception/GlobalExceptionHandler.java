@@ -12,6 +12,11 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @org.springframework.web.bind.annotation.ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public org.springframework.http.ResponseEntity<java.util.Map<String,Object>> handleDataConflict(org.springframework.dao.DataIntegrityViolationException exception) {
+        return org.springframework.http.ResponseEntity.status(409).body(java.util.Map.of(
+                "status",409,"error","Conflict","message","Operation conflicts with existing data"));
+    }
 
     @ExceptionHandler(
             ResourceNotFoundException.class

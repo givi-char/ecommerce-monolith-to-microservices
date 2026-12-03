@@ -1,0 +1,29 @@
+# Maven verification runs on the host before packaging this runtime image.
+# CDS training uses dummy values with outbound networking disabled. Actual
+# database/JWT credentials are runtime inputs and never participate in training.
+FROM eclipse-temurin:21-jre AS extracted
+WORKDIR /builder
+ARG JAR_FILE
+COPY ${JAR_FILE} app.jar
+RUN java -Djarmode=tools -jar app.jar extract --destination extracted
+
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY --from=extracted /builder/extracted/ ./
+RUN --network=none DB_PASSWORD=cds-offline JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
+    JWT_ACCESS_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
+    JWT_REFRESH_SECRET=fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210 \
+    INTERNAL_SERVICE_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
+    DB_HOST=127.0.0.1 DB_PORT=1 DB_NAME=cds_offline DB_USER=cds \
+    SPRING_PROFILES_ACTIVE=cds CATALOG_CACHE_TYPE=none \
+    JDK_JAVA_OPTIONS="-Xms32m -Xmx128m -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=128m -XX:MaxDirectMemorySize=32m" \
+    java -XX:ArchiveClassesAtExit=application.jsa -Dspring.context.exit=onRefresh -jar app.jar \
+    --server.port=0 --management.server.port=0 \
+    --spring.jpa.database-platform=org.hibernate.dialect.MySQLDialect \
+    --spring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false \
+    --spring.datasource.hikari.initialization-fail-timeout=-1 \
+    --spring.datasource.hikari.minimum-idle=0 \
+    --services.user.base-url=http://127.0.0.1:1 \
+    --services.inventory.base-url=http://127.0.0.1:1 \
+    --spring.data.redis.repositories.enabled=false
+ENTRYPOINT ["java", "-XX:SharedArchiveFile=/app/application.jsa", "-Xlog:cds=info", "-XX:MaxRAMPercentage=35.0", "-XX:InitialRAMPercentage=10.0", "-jar", "app.jar"]

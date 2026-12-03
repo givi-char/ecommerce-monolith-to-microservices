@@ -1,0 +1,17 @@
+services:
+  direct:
+    image: haproxy:3.2-alpine
+    container_name: ecommerce-benchmark-direct
+    ports:
+      - "127.0.0.1:18081:8081"
+      - "127.0.0.1:18082:8082"
+      - "127.0.0.1:18083:8083"
+      - "127.0.0.1:18084:8084"
+    volumes:
+      - ./haproxy-direct.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    cpus: 1.0
+    mem_limit: 128m
+    networks: [minikube]
+networks:
+  minikube:
+    external: true

@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 public class CreateOrderItemRequest {
 
     @NotNull(message = "Product id is required")
+    @jakarta.validation.constraints.Positive
     private Long productId;
 
     @Min(
@@ -19,6 +20,7 @@ public class CreateOrderItemRequest {
     private int quantity;
 
     @NotNull(message = "Price is required")
+    @jakarta.validation.constraints.Digits(integer=36,fraction=2)
     @DecimalMin(
             value = "0.01",
             message = "Price must be greater than 0"
@@ -26,6 +28,7 @@ public class CreateOrderItemRequest {
     private BigDecimal priceAmount;
 
     @NotBlank(message = "Currency is required")
+    @jakarta.validation.constraints.Pattern(regexp="[A-Za-z]{3}")
     private String currency;
 
     public Long getProductId() {

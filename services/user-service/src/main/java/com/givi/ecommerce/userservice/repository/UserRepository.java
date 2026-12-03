@@ -18,7 +18,16 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmail(String email);
 
-    Optional<User> findByEmail(String email);
+    @Query("select distinct u from User u left join fetch u.roles where u.email = :email")
+    Optional<User> findByEmail(@Param("email") String email);
+
+    @Override
+    @Query("select distinct u from User u left join fetch u.roles where u.id = :id")
+    Optional<User> findById(@Param("id") Long id);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> findForTokenUpdate(@Param("id") Long id);
 
     Optional<User> findByIdAndStatus(
             Long id,

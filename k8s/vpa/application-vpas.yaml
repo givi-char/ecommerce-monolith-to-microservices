@@ -1,0 +1,86 @@
+# Memory-only automatic VPA. CPU-based HPA remains the only CPU autoscaler.
+---
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: product-service-vpa
+  namespace: default
+  labels: {app.kubernetes.io/part-of: ecommerce-autoscaling}
+spec:
+  targetRef: {apiVersion: apps/v1, kind: Deployment, name: product-service}
+  updatePolicy: {updateMode: InPlaceOrRecreate, minReplicas: 2}
+  resourcePolicy:
+    containerPolicies:
+      - containerName: product-service
+        controlledResources: [memory]
+        controlledValues: RequestsAndLimits
+        minAllowed: {memory: 256Mi}
+        maxAllowed: {memory: 384Mi}
+---
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: inventory-service-vpa
+  namespace: default
+  labels: {app.kubernetes.io/part-of: ecommerce-autoscaling}
+spec:
+  targetRef: {apiVersion: apps/v1, kind: Deployment, name: inventory-service}
+  updatePolicy: {updateMode: InPlaceOrRecreate, minReplicas: 2}
+  resourcePolicy:
+    containerPolicies:
+      - containerName: inventory-service
+        controlledResources: [memory]
+        controlledValues: RequestsAndLimits
+        minAllowed: {memory: 224Mi}
+        maxAllowed: {memory: 352Mi}
+---
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: user-service-vpa
+  namespace: default
+  labels: {app.kubernetes.io/part-of: ecommerce-autoscaling}
+spec:
+  targetRef: {apiVersion: apps/v1, kind: Deployment, name: user-service}
+  updatePolicy: {updateMode: InPlaceOrRecreate, minReplicas: 2}
+  resourcePolicy:
+    containerPolicies:
+      - containerName: user-service
+        controlledResources: [memory]
+        controlledValues: RequestsAndLimits
+        minAllowed: {memory: 224Mi}
+        maxAllowed: {memory: 320Mi}
+---
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: order-service-vpa
+  namespace: default
+  labels: {app.kubernetes.io/part-of: ecommerce-autoscaling}
+spec:
+  targetRef: {apiVersion: apps/v1, kind: Deployment, name: order-service}
+  updatePolicy: {updateMode: InPlaceOrRecreate, minReplicas: 2}
+  resourcePolicy:
+    containerPolicies:
+      - containerName: order-service
+        controlledResources: [memory]
+        controlledValues: RequestsAndLimits
+        minAllowed: {memory: 256Mi}
+        maxAllowed: {memory: 352Mi}
+---
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: api-gateway-vpa
+  namespace: default
+  labels: {app.kubernetes.io/part-of: ecommerce-autoscaling}
+spec:
+  targetRef: {apiVersion: apps/v1, kind: Deployment, name: api-gateway}
+  updatePolicy: {updateMode: InPlaceOrRecreate, minReplicas: 2}
+  resourcePolicy:
+    containerPolicies:
+      - containerName: api-gateway
+        controlledResources: [memory]
+        controlledValues: RequestsAndLimits
+        minAllowed: {memory: 160Mi}
+        maxAllowed: {memory: 256Mi}

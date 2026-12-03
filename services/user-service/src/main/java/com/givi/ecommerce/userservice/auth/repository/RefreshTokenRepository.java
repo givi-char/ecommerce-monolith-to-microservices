@@ -12,6 +12,8 @@ public interface RefreshTokenRepository
 
     Optional<RefreshToken> findByToken(String token);
 
+    Optional<RefreshToken> findByUsername(String username);
+
     @Modifying
     @Query("""
             DELETE FROM RefreshToken r

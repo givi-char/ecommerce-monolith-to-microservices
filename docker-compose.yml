@@ -1,85 +1,211 @@
 services:
 
+  redis:
+    image: redis:8.2-alpine
+    cpus: 0.5
+    mem_limit: 192m
+    command: ["redis-server", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+    networks:
+      - ecommerce-network
+
   product-service:
-    image: ecommerce-product-service
+    image: ecommerce-product-service:catalog-pages-v2
+    build:
+      context: ./services/product-service
+      dockerfile: ../../scripts/Dockerfile.runtime
+      args:
+        JAR_FILE: target/product-service-0.0.1-SNAPSHOT.jar
     container_name: ecommerce-product-service
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "2", "http://127.0.0.1:9091/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     environment:
+      SERVER_TOMCAT_MAX_KEEP_ALIVE_REQUESTS: '100'
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?Set INTERNAL_SERVICE_KEY}
+      USER_SERVICE_URL: http://user-service:8083
+      SPRING_PROFILES_ACTIVE: performance
+      JAVA_TOOL_OPTIONS: '-XX:MaxRAMPercentage=35.0 -XX:InitialRAMPercentage=10.0'
+      JDK_JAVA_OPTIONS: '-Xms32m -Xmx128m -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=128m -XX:MaxDirectMemorySize=32m'
+      CATALOG_CACHE_TYPE: redis
+      REDIS_HOST: redis
+      INVENTORY_SERVICE_URL: http://inventory-service:8082
+      SPRING_DATASOURCE_URL: "jdbc:mysql://host.docker.internal:3306/${PRODUCT_DB_NAME:-ecommerce_compose_product}?sslMode=DISABLED&allowPublicKeyRetrieval=true&cachePrepStmts=true&prepStmtCacheSqlLimit=2048"
       DB_HOST: host.docker.internal
       DB_PORT: 3306
-      DB_NAME: ecommerce
-      DB_USER: root
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${PRODUCT_DB_NAME:-ecommerce_compose_product}
+      DB_USER: ${PRODUCT_DB_USER:?Run Initialize-ComposeDatabase.ps1}
+      DB_PASSWORD: ${PRODUCT_DB_PASSWORD:?Run Initialize-ComposeDatabase.ps1}
+    depends_on:
+      redis:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
     networks:
       - ecommerce-network
 
   inventory-service:
-    image: ecommerce-inventory-service
+    image: ecommerce-inventory-service:http-reuse-v1
+    build:
+      context: ./services/inventory-service
+      dockerfile: ../../scripts/Dockerfile.runtime
+      args:
+        JAR_FILE: target/inventory-service-0.0.1-SNAPSHOT.jar
     container_name: ecommerce-inventory-service
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "2", "http://127.0.0.1:9091/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
     ports:
-      - "8082:8082"
+      - "127.0.0.1:8082:8082"
     environment:
+      SERVER_TOMCAT_MAX_KEEP_ALIVE_REQUESTS: '100'
+      PRODUCT_SERVICE_URL: http://product-service:8081
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?Set INTERNAL_SERVICE_KEY}
+      USER_SERVICE_URL: http://user-service:8083
+      SPRING_PROFILES_ACTIVE: performance
+      JAVA_TOOL_OPTIONS: '-XX:MaxRAMPercentage=35.0 -XX:InitialRAMPercentage=10.0'
+      JDK_JAVA_OPTIONS: '-Xms32m -Xmx128m -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=128m -XX:MaxDirectMemorySize=32m'
+      SPRING_DATASOURCE_URL: "jdbc:mysql://host.docker.internal:3306/${INVENTORY_DB_NAME:-ecommerce_compose_inventory}?sslMode=DISABLED&allowPublicKeyRetrieval=true&cachePrepStmts=true&prepStmtCacheSqlLimit=2048"
       DB_HOST: host.docker.internal
       DB_PORT: 3306
-      DB_NAME: ecommerce
-      DB_USER: root
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${INVENTORY_DB_NAME:-ecommerce_compose_inventory}
+      DB_USER: ${INVENTORY_DB_USER:?Run Initialize-ComposeDatabase.ps1}
+      DB_PASSWORD: ${INVENTORY_DB_PASSWORD:?Run Initialize-ComposeDatabase.ps1}
+    depends_on:
+      user-service:
+        condition: service_healthy
     networks:
       - ecommerce-network
 
   user-service:
-    image: ecommerce-user-service
+    image: ecommerce-user-service:http-auth-v1
+    build:
+      context: ./services/user-service
+      dockerfile: ../../scripts/Dockerfile.runtime
+      args:
+        JAR_FILE: target/user-service-0.0.1-SNAPSHOT.jar
     container_name: ecommerce-user-service
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "2", "http://127.0.0.1:9091/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
     ports:
-      - "8083:8083"
+      - "127.0.0.1:8083:8083"
     environment:
+      SERVER_TOMCAT_MAX_KEEP_ALIVE_REQUESTS: '100'
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?Set INTERNAL_SERVICE_KEY}
+      USER_SERVICE_URL: http://user-service:8083
+      SPRING_PROFILES_ACTIVE: performance
+      JAVA_TOOL_OPTIONS: '-XX:MaxRAMPercentage=35.0 -XX:InitialRAMPercentage=10.0'
+      JDK_JAVA_OPTIONS: '-Xms32m -Xmx128m -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=128m -XX:MaxDirectMemorySize=32m'
+      SPRING_DATASOURCE_URL: "jdbc:mysql://host.docker.internal:3306/${USER_DB_NAME:-ecommerce_compose_user}?sslMode=DISABLED&allowPublicKeyRetrieval=true&cachePrepStmts=true&prepStmtCacheSqlLimit=2048"
       DB_HOST: host.docker.internal
       DB_PORT: 3306
-      DB_NAME: ecommerce
-      DB_USER: root
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${USER_DB_NAME:-ecommerce_compose_user}
+      DB_USER: ${USER_DB_USER:?Run Initialize-ComposeDatabase.ps1}
+      DB_PASSWORD: ${USER_DB_PASSWORD:?Run Initialize-ComposeDatabase.ps1}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
     networks:
       - ecommerce-network
 
   order-service:
-    image: ecommerce-order-service
+    image: ecommerce-order-service:http-read-v1
+    build:
+      context: ./services/order-service
+      dockerfile: ../../scripts/Dockerfile.runtime
+      args:
+        JAR_FILE: target/order-service-0.0.1-SNAPSHOT.jar
     container_name: ecommerce-order-service
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "2", "http://127.0.0.1:9091/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
     ports:
-      - "8084:8084"
+      - "127.0.0.1:8084:8084"
     environment:
+      SERVER_TOMCAT_MAX_KEEP_ALIVE_REQUESTS: '100'
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?Set INTERNAL_SERVICE_KEY}
+      USER_SERVICE_URL: http://user-service:8083
+      SPRING_PROFILES_ACTIVE: performance
+      JAVA_TOOL_OPTIONS: '-XX:MaxRAMPercentage=35.0 -XX:InitialRAMPercentage=10.0'
+      JDK_JAVA_OPTIONS: '-Xms32m -Xmx128m -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=128m -XX:MaxDirectMemorySize=32m'
+      SPRING_DATASOURCE_URL: "jdbc:mysql://host.docker.internal:3306/${ORDER_DB_NAME:-ecommerce_compose_order}?sslMode=DISABLED&allowPublicKeyRetrieval=true&cachePrepStmts=true&prepStmtCacheSqlLimit=2048"
       DB_HOST: host.docker.internal
       DB_PORT: 3306
-      DB_NAME: ecommerce
-      DB_USER: root
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${ORDER_DB_NAME:-ecommerce_compose_order}
+      DB_USER: ${ORDER_DB_USER:?Run Initialize-ComposeDatabase.ps1}
+      DB_PASSWORD: ${ORDER_DB_PASSWORD:?Run Initialize-ComposeDatabase.ps1}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       PRODUCT_SERVICE_URL: http://product-service:8081
       INVENTORY_SERVICE_URL: http://inventory-service:8082
     depends_on:
-      - product-service
-      - inventory-service
-      - user-service
+      product-service:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
     networks:
       - ecommerce-network
 
   api-gateway:
-    image: ecommerce-api-gateway
+    image: ecommerce-api-gateway:http-reuse-v2
+    build:
+      context: ./services/api-gateway
+      dockerfile: ../../scripts/Dockerfile.runtime
+      args:
+        JAR_FILE: target/api-gateway-0.0.1-SNAPSHOT.jar
     container_name: ecommerce-api-gateway
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "2", "http://127.0.0.1:9091/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
     ports:
-      - "8090:8090"
+      - "127.0.0.1:8090:8090"
     environment:
+      SPRING_PROFILES_ACTIVE: performance
+      GATEWAY_RESPONSE_TIMEOUT: 9s
+      JAVA_TOOL_OPTIONS: '-XX:MaxRAMPercentage=35.0 -XX:InitialRAMPercentage=10.0'
+      JDK_JAVA_OPTIONS: '-Xms32m -Xmx128m -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=128m -XX:MaxDirectMemorySize=64m'
       PRODUCT_SERVICE_URL: http://product-service:8081
       INVENTORY_SERVICE_URL: http://inventory-service:8082
-      USER_SERVICE_URL: http://user-service:8083
       ORDER_SERVICE_URL: http://order-service:8084
+      USER_SERVICE_URL: http://user-service:8083
     depends_on:
-      - product-service
-      - inventory-service
-      - user-service
-      - order-service
+      product-service:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
     networks:
       - ecommerce-network
 

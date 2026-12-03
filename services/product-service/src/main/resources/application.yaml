@@ -1,12 +1,16 @@
 server:
-  port: 8084
+  forward-headers-strategy: none
+  port: 8081
 
 spring:
   application:
-    name: order-service
+    name: product-service
+
+  cache:
+    type: ${CATALOG_CACHE_TYPE:none}
 
   datasource:
-    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:ecommerce}
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:ecommerce_product}
     username: ${DB_USER:root}
     password: ${DB_PASSWORD}
 
@@ -18,13 +22,6 @@ spring:
 services:
   inventory:
     base-url: ${INVENTORY_SERVICE_URL:http://localhost:8082}
-
-  product:
-    base-url: ${PRODUCT_SERVICE_URL:http://localhost:8081}
-
-security:
-  jwt:
-    access-secret: ${JWT_ACCESS_SECRET}
 
 management:
   endpoints:
@@ -38,3 +35,9 @@ management:
   endpoint:
     health:
       show-details: always
+
+security:
+  internal-key: ${INTERNAL_SERVICE_KEY:}
+
+
+services.user.base-url: ${USER_SERVICE_URL:http://localhost:8083}

@@ -1,0 +1,82 @@
+name: Verify applications
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  checkout-mysql:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0.46
+        env:
+          MYSQL_ROOT_PASSWORD: checkout-ci-only
+          MYSQL_ROOT_HOST: '%'
+          MYSQL_DATABASE: ecommerce
+        ports:
+          - 13306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pcheckout-ci-only --silent"
+          --health-interval=5s --health-timeout=3s --health-retries=30
+    env:
+      MAVEN_OPTS: -Xmx384m
+      CHECKOUT_MYSQL_URL: jdbc:mysql://127.0.0.1:13306/
+      CHECKOUT_MYSQL_PASSWORD: checkout-ci-only
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Verify InnoDB concurrent checkout replays
+        run: |
+          chmod +x mvnw
+          ./mvnw -B -ntp -f services/order-service/pom.xml -Dtest=CheckoutMySqlConcurrencyTests -DargLine=-Xmx384m test
+      - name: Verify isolated database migration and privileges
+        env:
+          DIAGNOSTIC_JDBC_URL: jdbc:mysql://127.0.0.1:13306/ecommerce?sslMode=DISABLED&allowPublicKeyRetrieval=true
+          DIAGNOSTIC_DB_PASSWORD: checkout-ci-only
+        run: java --class-path "$HOME/.m2/repository/com/mysql/mysql-connector-j/9.7.0/mysql-connector-j-9.7.0.jar" scripts/ServiceDatabaseAdmin.java test
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: checkout-mysql-reports
+          path: services/order-service/target/surefire-reports/
+          retention-days: 14
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pom:
+          - pom.xml
+          - services/product-service/pom.xml
+          - services/inventory-service/pom.xml
+          - services/user-service/pom.xml
+          - services/order-service/pom.xml
+          - services/api-gateway/pom.xml
+    env:
+      MAVEN_OPTS: -Xmx512m
+      SPRING_PROFILES_ACTIVE: test
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Verify source and tests
+        run: |
+          chmod +x mvnw
+          ./mvnw -B -ntp -f '${{ matrix.pom }}' -DargLine=-Xmx512m clean verify
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports-${{ strategy.job-index }}
+          path: '**/target/surefire-reports/'
+          retention-days: 14

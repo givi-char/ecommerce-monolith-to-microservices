@@ -8,8 +8,8 @@ import java.util.List;
 public class CreateOrderRequest {
 
     @NotEmpty(message = "Order must contain at least one item")
-    @Valid
-    private List<CreateOrderItemRequest> items;
+    @jakarta.validation.constraints.Size(max = 50, message = "An order may contain at most 50 items")
+    private List<@jakarta.validation.constraints.NotNull @Valid CreateOrderItemRequest> items;
 
     public List<CreateOrderItemRequest> getItems() {
         return items;

@@ -22,11 +22,13 @@ import java.util.List;
 public class OrderController {
 
     private final OrderService orderService;
+    private final com.givi.ecommerce.orderservice.service.CheckoutCoordinator checkout;
 
     public OrderController(
-            OrderService orderService
+            OrderService orderService,com.givi.ecommerce.orderservice.service.CheckoutCoordinator checkout
     ) {
         this.orderService = orderService;
+        this.checkout = checkout;
     }
 
     @PostMapping
@@ -34,6 +36,8 @@ public class OrderController {
     createOrder(
             @AuthenticationPrincipal
             OrderUserPrincipal principal,
+
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
 
             @Valid
             @RequestBody
@@ -43,9 +47,9 @@ public class OrderController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(
-                        orderService.createOrder(
+                        checkout.createOrReplay(
                                 principal.getUserId(),
-                                request
+                                idempotencyKey,request
                         )
                 );
     }
@@ -124,10 +128,10 @@ public class OrderController {
     getOrdersByUserPaged(
             @PathVariable Long userId,
 
-            @RequestParam(defaultValue = "0")
+            @RequestParam(defaultValue = "0") @jakarta.validation.constraints.Min(0)
             int page,
 
-            @RequestParam(defaultValue = "20")
+            @RequestParam(defaultValue = "20") @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(100)
             int size,
 
             @AuthenticationPrincipal
@@ -143,10 +147,7 @@ public class OrderController {
         );
 
         Pageable pageable =
-                PageRequest.of(
-                        page,
-                        size
-                );
+                PageRequest.of(page,size,org.springframework.data.domain.Sort.by("id"));
 
         return ResponseEntity.ok(
                 orderService.getOrdersByUser(
@@ -159,10 +160,10 @@ public class OrderController {
     @GetMapping("/paged")
     public ResponseEntity<Page<OrderResponse>>
     getAllOrders(
-            @RequestParam(defaultValue = "0")
+            @RequestParam(defaultValue = "0") @jakarta.validation.constraints.Min(0)
             int page,
 
-            @RequestParam(defaultValue = "20")
+            @RequestParam(defaultValue = "20") @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(100)
             int size,
 
             Authentication authentication
@@ -181,10 +182,7 @@ public class OrderController {
         }
 
         Pageable pageable =
-                PageRequest.of(
-                        page,
-                        size
-                );
+                PageRequest.of(page,size,org.springframework.data.domain.Sort.by("id"));
 
         return ResponseEntity.ok(
                 orderService.getAllOrders(

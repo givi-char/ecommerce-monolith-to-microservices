@@ -12,7 +12,8 @@ import java.util.Optional;
 public interface InventoryRepository
         extends JpaRepository<Inventory, Long> {
 
-    Optional<Inventory> findByProductId(Long productId);
+    @Query("select inventory from Inventory inventory where inventory.productId = :productId")
+    Optional<Inventory> findByProductId(@Param("productId") Long productId);
 
     boolean existsByProductId(Long productId);
 

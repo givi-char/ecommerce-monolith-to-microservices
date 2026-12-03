@@ -13,14 +13,17 @@ import java.math.BigDecimal;
 @Embeddable
 @Getter
 @Setter
-public class Money {
+public class Money implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
 
     @NotNull(message = "Price amount is required")
     @DecimalMin(value = "0.01", message = "Price must be greater than 0")
+    @jakarta.validation.constraints.Digits(integer=36,fraction=2)
     @Column(nullable = false, precision = 38, scale = 2)
     private BigDecimal amount;
 
     @NotBlank(message = "Currency is required")
+    @jakarta.validation.constraints.Pattern(regexp="[A-Za-z]{3}",message="Currency must contain three letters")
     @Column(nullable = false, length = 3)
     private String currency;
 

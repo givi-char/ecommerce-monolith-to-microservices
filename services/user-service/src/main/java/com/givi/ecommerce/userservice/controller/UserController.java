@@ -27,12 +27,12 @@ public class UserController {
     @GetMapping("/paged")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Page<UserResponse>> getUsersPaged(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
+            @RequestParam(defaultValue = "0") @jakarta.validation.constraints.Min(0) int page,
+            @RequestParam(defaultValue = "20") @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(100) int size
     ) {
 
         Pageable pageable =
-                PageRequest.of(page, size);
+                PageRequest.of(page,size,org.springframework.data.domain.Sort.by("id"));
 
         return ResponseEntity.ok(
                 userService.getAllUsers(pageable)

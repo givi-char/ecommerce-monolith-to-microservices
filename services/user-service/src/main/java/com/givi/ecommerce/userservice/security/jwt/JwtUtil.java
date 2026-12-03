@@ -18,35 +18,31 @@ import java.util.Date;
 public class JwtUtil {
 
     private final JwtProperties jwtProperties;
+    private final Key accessKey;
+    private final Key refreshKey;
+    private final io.jsonwebtoken.JwtParser accessParser;
+    private final io.jsonwebtoken.JwtParser refreshParser;
 
     public JwtUtil(
             JwtProperties jwtProperties
     ) {
         this.jwtProperties = jwtProperties;
+        if(jwtProperties.getAccessSecret().equals(jwtProperties.getRefreshSecret()))
+            throw new IllegalArgumentException("Access and refresh signing keys must be different");
+        this.accessKey = Keys.hmacShaKeyFor(jwtProperties.getAccessSecret().getBytes(StandardCharsets.UTF_8));
+        this.refreshKey = Keys.hmacShaKeyFor(jwtProperties.getRefreshSecret().getBytes(StandardCharsets.UTF_8));
+        this.accessParser = Jwts.parserBuilder().setSigningKey(accessKey).build();
+        this.refreshParser = Jwts.parserBuilder().setSigningKey(refreshKey).build();
     }
 
     private Key getAccessSigningKey() {
 
-        byte[] keyBytes =
-                jwtProperties
-                        .getAccessSecret()
-                        .getBytes(
-                                StandardCharsets.UTF_8
-                        );
-
-        return Keys.hmacShaKeyFor(keyBytes);
+        return accessKey;
     }
 
     private Key getRefreshSigningKey() {
 
-        byte[] keyBytes =
-                jwtProperties
-                        .getRefreshSecret()
-                        .getBytes(
-                                StandardCharsets.UTF_8
-                        );
-
-        return Keys.hmacShaKeyFor(keyBytes);
+        return refreshKey;
     }
 
     public String generateAccessToken(
@@ -99,6 +95,10 @@ public class JwtUtil {
     public String generateRefreshToken(
             String username
     ) {
+        return generateRefreshToken(null,username);
+    }
+
+    public String generateRefreshToken(Long userId,String username) {
 
         Date now = new Date();
 
@@ -110,7 +110,9 @@ public class JwtUtil {
                 );
 
         return Jwts.builder()
+                .setId(java.util.UUID.randomUUID().toString())
                 .setSubject(username)
+                .claim("userId",userId)
                 .setIssuedAt(now)
                 .setExpiration(expiry)
                 .claim(
@@ -130,12 +132,7 @@ public class JwtUtil {
 
         try {
 
-            Jwts.parserBuilder()
-                    .setSigningKey(
-                            getAccessSigningKey()
-                    )
-                    .build()
-                    .parseClaimsJws(token);
+            parseAccessClaims(token);
 
             return true;
 
@@ -154,11 +151,7 @@ public class JwtUtil {
         try {
 
             Claims claims =
-                    Jwts.parserBuilder()
-                            .setSigningKey(
-                                    getRefreshSigningKey()
-                            )
-                            .build()
+                    refreshParser
                             .parseClaimsJws(token)
                             .getBody();
 
@@ -182,14 +175,11 @@ public class JwtUtil {
             String token
     ) {
 
-        return Jwts.parserBuilder()
-                .setSigningKey(
-                        getAccessSigningKey()
-                )
-                .build()
-                .parseClaimsJws(token)
-                .getBody()
-                .getSubject();
+        return parseAccessClaims(token).getSubject();
+    }
+
+    public Claims parseAccessClaims(String token) {
+        return accessParser.parseClaimsJws(token).getBody();
     }
 
     public Long getUserIdFromAccessToken(
@@ -197,13 +187,7 @@ public class JwtUtil {
     ) {
 
         Number userId =
-                Jwts.parserBuilder()
-                        .setSigningKey(
-                                getAccessSigningKey()
-                        )
-                        .build()
-                        .parseClaimsJws(token)
-                        .getBody()
+                parseAccessClaims(token)
                         .get(
                                 "userId",
                                 Number.class
@@ -216,14 +200,15 @@ public class JwtUtil {
             String token
     ) {
 
-        return Jwts.parserBuilder()
-                .setSigningKey(
-                        getRefreshSigningKey()
-                )
-                .build()
+        return refreshParser
                 .parseClaimsJws(token)
                 .getBody()
                 .getSubject();
+    }
+
+    public Long getUserIdFromRefreshToken(String token) {
+        Number id=refreshParser.parseClaimsJws(token).getBody().get("userId",Number.class);
+        return id==null?null:id.longValue();
     }
 
     public long getRefreshExpirationSeconds() {

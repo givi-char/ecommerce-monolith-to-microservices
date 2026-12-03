@@ -1,6 +1,34 @@
 # AbhiOnlineDukaan - E-commerce Backend
 
-A production-ready, **modular monolithic** e-commerce backend built with **Spring Boot 3.2.5** and **Java 21** using domain-driven design principles. This project demonstrates incremental development with well-structured modules, comprehensive REST APIs, secure authentication, and professional-grade features.
+This repository is a bachelor-thesis migration workspace. The original Java 21 /
+Spring Boot 3.2.5 monolith is retained at the root as the reference application.
+The extracted applications live in `services/`: product, inventory, user, order
+and an API gateway (Spring Boot 4.1.1). Original project documentation and
+attribution are preserved below.
+
+The microservice storefront is available at `http://127.0.0.1:8090` after local
+deployment. It supports catalog/search, registration/login, a browser cart and
+idempotent checkout. Online payments and complete legacy admin/seller workflows
+are not migrated. HPA keeps two replicas minimum and scales each service to four
+when CPU demand requires it.
+HPA-only mode removes the VPA policies; fixed Pod memory requests and limits
+remain. Optional VPA modes can be selected separately.
+See [automatic scaling configuration](k8s/vpa/README.md) and
+[JVM memory configuration](docs/JVM_RUNTIME.md).
+Select HPA-only, VPA-only or both using the [mode switch commands](docs/SCALING_MODES.md).
+This single-node setup does not provide machine/database high availability.
+
+Each business service now owns a separate MySQL database and restricted account;
+the gateway has no database. The four databases share one MySQL server locally.
+See [database ownership and migration](docs/DATABASE_PER_SERVICE.md) and
+[cutover verification](benchmarks/DATABASE_SPLIT_VERIFICATION.md).
+
+See [migration operation and API contracts](docs/MICROSERVICE_OPERATION.md),
+[functional verification](benchmarks/FUNCTIONAL_REMEDIATION.md) and
+[current performance status](benchmarks/CURRENT_STATUS.md). Historical benchmark
+failures remain failures until the same workload passes after remediation.
+See [HTTP connection and drain settings](docs/HTTP_CONNECTIONS.md) and
+[local WSL clock verification](docs/WSL_TIME_SYNC.md) when running load tests.
 
 ---
 

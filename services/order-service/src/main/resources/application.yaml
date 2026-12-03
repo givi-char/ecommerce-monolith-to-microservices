@@ -1,4 +1,5 @@
 server:
+  forward-headers-strategy: none
   port: 8084
 
 spring:
@@ -6,7 +7,7 @@ spring:
     name: order-service
 
   datasource:
-    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:ecommerce}
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:ecommerce_order}
     username: ${DB_USER:root}
     password: ${DB_PASSWORD}
 
@@ -23,6 +24,7 @@ services:
     base-url: ${PRODUCT_SERVICE_URL:http://localhost:8081}
 
 security:
+  internal-key: ${INTERNAL_SERVICE_KEY:}
   jwt:
     access-secret: ${JWT_ACCESS_SECRET}
 
@@ -38,3 +40,5 @@ management:
   endpoint:
     health:
       show-details: always
+
+services.user.base-url: ${USER_SERVICE_URL:http://localhost:8083}

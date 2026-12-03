@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+spec:
+  selector: {app: mysql}
+  ports: [{port: 3306, targetPort: 3306}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mysql
+spec:
+  serviceName: mysql
+  replicas: 1
+  selector:
+    matchLabels: {app: mysql}
+  template:
+    metadata:
+      labels: {app: mysql}
+    spec:
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: mysql
+          image: mysql:8.0.46
+          imagePullPolicy: Never
+          args:
+            # Covers the aggregate maximum of service Hikari pools (164), plus
+            # admin/health headroom, without forcing client-side pool timeouts.
+            - --max-connections=200
+            - --innodb-buffer-pool-size=256M
+            - --innodb-log-buffer-size=16M
+            - --skip-name-resolve
+          ports: [{containerPort: 3306}]
+          resources:
+            # Measured cgroup usage reached 759MiB against the old 768MiB cap.
+            # Reserve realistic baseline memory and keep headroom for SQL work.
+            # Broad-catalog load saturated the previous 1.5-core ceiling.
+            # Reserve one core and allow bounded bursts within the same node quota.
+            requests: {cpu: "1000m", memory: "768Mi"}
+            limits: {cpu: "3000m", memory: "1Gi"}
+          env:
+            - name: MYSQL_DATABASE
+              value: ecommerce
+            - name: MYSQL_ROOT_HOST
+              value: "%"
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: ecommerce-secrets, key: db-password}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/mysql}
+          startupProbe:
+            exec:
+              command: [sh, -c, 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqladmin --protocol=tcp -h127.0.0.1 -uroot ping --silent']
+            periodSeconds: 3
+            timeoutSeconds: 3
+            failureThreshold: 90
+          readinessProbe:
+            exec:
+              command: [sh, -c, 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqladmin --protocol=tcp -h127.0.0.1 -uroot ping --silent']
+            periodSeconds: 10
+            timeoutSeconds: 10
+          livenessProbe:
+            # A delayed SQL/exec probe is not evidence that restarting a healthy
+            # database will help. Startup/readiness retain the protocol check.
+            tcpSocket: {port: 3306}
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 8
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 2Gi}

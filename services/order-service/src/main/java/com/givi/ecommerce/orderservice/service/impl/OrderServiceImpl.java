@@ -14,6 +14,7 @@ import com.givi.ecommerce.orderservice.exception.OrderNotFoundException;
 import com.givi.ecommerce.orderservice.mapper.OrderMapper;
 import com.givi.ecommerce.orderservice.repository.OrderRepository;
 import com.givi.ecommerce.orderservice.service.OrderService;
+import com.givi.ecommerce.orderservice.service.StockOperationJournal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -42,18 +43,24 @@ public class OrderServiceImpl implements OrderService {
     private final InventoryClient inventoryClient;
     private final ProductClient productClient;
     private final TransactionTemplate transactionTemplate;
+    private final StockOperationJournal stockJournal;
+    private final com.givi.ecommerce.orderservice.service.OrderHistoryReader history;
 
     public OrderServiceImpl(
             OrderRepository orderRepository,
             OrderMapper orderMapper,
             InventoryClient inventoryClient,
             ProductClient productClient,
-            PlatformTransactionManager transactionManager
+            PlatformTransactionManager transactionManager,
+            StockOperationJournal stockJournal,
+            com.givi.ecommerce.orderservice.service.OrderHistoryReader history
     ) {
         this.orderRepository = orderRepository;
         this.orderMapper = orderMapper;
         this.inventoryClient = inventoryClient;
         this.productClient = productClient;
+        this.stockJournal = stockJournal;
+        this.history = history;
 
         this.transactionTemplate =
                 new TransactionTemplate(transactionManager);
@@ -68,37 +75,38 @@ public class OrderServiceImpl implements OrderService {
             Long userId,
             CreateOrderRequest request
     ) {
-        List<StockReduction> reductions = new ArrayList<>();
+        String saga = java.util.UUID.randomUUID().toString();
+        var operations = stockJournal.prepare(saga, request.getItems());
+        return createPreparedOrder(userId,request,saga,operations);
+    }
+
+    public OrderResponse createPreparedOrder(Long userId,CreateOrderRequest request,String saga,
+            List<StockOperationJournal.Operation> operations) {
 
         try {
-            return transactionTemplate.execute(status ->
-                    createOrderWithinTransaction(
+            return createOrderWithReservations(
                             userId,
                             request,
-                            reductions
-                    )
+                            operations, saga
             );
         } catch (RuntimeException orderFailure) {
 
-            boolean restored = restoreStock(reductions, orderFailure);
-
-            if (!restored) {
-                throw new ResponseStatusException(
-                        HttpStatus.SERVICE_UNAVAILABLE,
-                        "Order failed and stock restoration was incomplete. "
-                                + "Manual reconciliation is required.",
-                        orderFailure
-                );
+            try {
+                stockJournal.abandon(saga);
+                stockJournal.compensate(saga);
+            } catch (RuntimeException restorationFailure) {
+                orderFailure.addSuppressed(restorationFailure);
+                log.error("Stock recovery remains in durable journal for saga {}", saga, restorationFailure);
             }
 
             throw orderFailure;
         }
     }
 
-    private OrderResponse createOrderWithinTransaction(
+    private OrderResponse createOrderWithReservations(
             Long userId,
             CreateOrderRequest request,
-            List<StockReduction> reductions
+            List<StockOperationJournal.Operation> operations, String saga
     ) {
         Order order = new Order();
         order.setUserId(userId);
@@ -108,6 +116,7 @@ public class OrderServiceImpl implements OrderService {
         BigDecimal totalAmount = BigDecimal.ZERO;
         String orderCurrency = null;
 
+        int operationIndex = 0;
         for (CreateOrderItemRequest itemRequest : request.getItems()) {
 
             ProductResponse product =
@@ -138,6 +147,9 @@ public class OrderServiceImpl implements OrderService {
             String productCurrency = product.getPrice()
                     .getCurrency()
                     .toUpperCase(Locale.ROOT);
+            if(itemRequest.getPriceAmount()==null||productPrice.compareTo(itemRequest.getPriceAmount())!=0
+                    ||itemRequest.getCurrency()==null||!productCurrency.equalsIgnoreCase(itemRequest.getCurrency()))
+                throw new com.givi.ecommerce.orderservice.exception.CheckoutConflictException("PRICE_CHANGED","A product price changed; review the cart before starting a new checkout");
 
             if (orderCurrency == null) {
                 orderCurrency = productCurrency;
@@ -150,16 +162,10 @@ public class OrderServiceImpl implements OrderService {
                 );
             }
 
-            inventoryClient.reduceStock(
+            inventoryClient.reserveStock(
                     itemRequest.getProductId(),
-                    itemRequest.getQuantity()
-            );
-
-            reductions.add(
-                    new StockReduction(
-                            itemRequest.getProductId(),
-                            itemRequest.getQuantity()
-                    )
+                    itemRequest.getQuantity(),
+                    operations.get(operationIndex++).id()
             );
 
             OrderItem orderItem = new OrderItem();
@@ -179,51 +185,18 @@ public class OrderServiceImpl implements OrderService {
             );
         }
 
+        if(totalAmount.compareTo(BigDecimal.TEN.pow(36))>=0)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Order total exceeds the supported maximum");
         order.setItems(orderItems);
         order.setTotalAmount(
                 new Money(totalAmount, orderCurrency)
         );
 
-        Order savedOrder = orderRepository.save(order);
-        return orderMapper.toResponse(savedOrder);
-    }
-
-    private boolean restoreStock(
-            List<StockReduction> reductions,
-            RuntimeException orderFailure
-    ) {
-        boolean restored = true;
-
-        for (int i = reductions.size() - 1; i >= 0; i--) {
-            StockReduction reduction = reductions.get(i);
-
-            try {
-                inventoryClient.increaseStock(
-                        reduction.productId(),
-                        reduction.quantity()
-                );
-
-                log.info(
-                        "Restored stock: productId={}, quantity={}",
-                        reduction.productId(),
-                        reduction.quantity()
-                );
-
-            } catch (RuntimeException restorationFailure) {
-                restored = false;
-                orderFailure.addSuppressed(restorationFailure);
-
-                log.error(
-                        "Stock restoration failed: productId={}, quantity={}. "
-                                + "Manual reconciliation is required.",
-                        reduction.productId(),
-                        reduction.quantity(),
-                        restorationFailure
-                );
-            }
-        }
-
-        return restored;
+        return transactionTemplate.execute(status -> {
+            Order savedOrder = orderRepository.save(order);
+            stockJournal.complete(saga, savedOrder.getId(), operations.size());
+            return orderMapper.toResponse(savedOrder);
+        });
     }
 
     @Override
@@ -240,10 +213,8 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional(readOnly = true)
     public List<OrderResponse> getOrdersByUser(Long userId) {
-        return orderRepository.findByUserId(userId)
-                .stream()
-                .map(orderMapper::toResponse)
-                .toList();
+        return getOrdersByUser(userId,org.springframework.data.domain.PageRequest.of(0,100,
+                org.springframework.data.domain.Sort.by("id"))).getContent();
     }
 
     @Override
@@ -252,6 +223,7 @@ public class OrderServiceImpl implements OrderService {
             Long userId,
             Pageable pageable
     ) {
+        if (history.supports(pageable)) return history.read(userId, pageable);
         return orderRepository.findByUserId(userId, pageable)
                 .map(orderMapper::toResponse);
     }
@@ -263,6 +235,4 @@ public class OrderServiceImpl implements OrderService {
                 .map(orderMapper::toResponse);
     }
 
-    private record StockReduction(Long productId, int quantity) {
-    }
 }

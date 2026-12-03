@@ -4,6 +4,7 @@ import com.givi.ecommerce.userservice.repository.UserRepository;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import com.givi.ecommerce.userservice.security.userdetails.CustomUserDetails;
 
 @Component("securityUtils")
 public class SecurityUtils {
@@ -30,6 +31,12 @@ public class SecurityUtils {
         if (authentication == null
                 || !authentication.isAuthenticated()) {
             return false;
+        }
+
+        // The JWT filter has already loaded this account and its current roles.
+        // Avoid a second database lookup for every ownership check.
+        if (authentication.getPrincipal() instanceof CustomUserDetails principal) {
+            return userId.equals(principal.getUser().getId());
         }
 
         String currentUserEmail =

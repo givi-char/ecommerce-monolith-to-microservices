@@ -16,6 +16,8 @@ import java.time.Instant;
 @Setter
 @NoArgsConstructor
 public class RefreshToken extends BaseEntity {
+    @Column(name="user_id")
+    private Long userId;
 
     @Column(
             name = "token",
@@ -27,7 +29,8 @@ public class RefreshToken extends BaseEntity {
 
     @Column(
             name = "username",
-            nullable = false
+            nullable = false,
+            unique = true
     )
     private String username;
 

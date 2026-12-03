@@ -1,0 +1,75 @@
+# Opt-in profile for bounded resources, internal monitoring and load testing.
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:8}
+      minimum-idle: ${DB_POOL_MIN:8}
+      connection-timeout: ${DB_POOL_TIMEOUT_MS:2000}
+      validation-timeout: 1000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  jpa:
+    open-in-view: false
+    properties:
+      hibernate:
+        default_batch_fetch_size: 32
+        query:
+          fail_on_pagination_over_collection_fetch: true
+
+  cache:
+    type: ${CATALOG_CACHE_TYPE:none}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      connect-timeout: 1s
+      timeout: 1s
+      repositories:
+        enabled: false
+catalog:
+  cache:
+    ttl: ${CATALOG_CACHE_TTL:5m}
+
+server:
+  tomcat:
+    threads:
+      max: ${HTTP_THREADS_MAX:80}
+      min-spare: 8
+    keep-alive-timeout: 5s
+    max-keep-alive-requests: 100
+    max-connections: 512
+    accept-count: 100
+
+  shutdown: graceful
+spring.lifecycle.timeout-per-shutdown-phase: 25s
+
+management:
+  server:
+    port: ${MANAGEMENT_SERVER_PORT:9091}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        jvm.gc.pause: true
+      slo:
+        http.server.requests: 100ms,250ms,500ms,1s,3s
+
+logging:
+  level:
+    root: INFO
+    org.hibernate.SQL: WARN
+

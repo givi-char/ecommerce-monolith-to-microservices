@@ -14,25 +14,15 @@ import java.util.List;
 @Component
 public class OrderJwtUtil {
 
-    private final String accessSecret;
+    private final io.jsonwebtoken.JwtParser parser;
 
     public OrderJwtUtil(
             @Value("${security.jwt.access-secret}")
             String accessSecret
     ) {
-        this.accessSecret = accessSecret;
-    }
-
-    private SecretKey getSigningKey() {
-
-        byte[] keyBytes =
-                accessSecret.getBytes(
-                        StandardCharsets.UTF_8
-                );
-
-        return Keys.hmacShaKeyFor(
-                keyBytes
-        );
+        var key = Keys.hmacShaKeyFor(accessSecret.getBytes(StandardCharsets.UTF_8));
+        this.parser = Jwts.parser().verifyWith(key).build();
+        parser.parseSignedClaims(Jwts.builder().subject("__readiness__").claim("userId", -1).signWith(key).compact());
     }
 
     public boolean validateToken(
@@ -41,14 +31,7 @@ public class OrderJwtUtil {
 
         try {
 
-            Jwts.parser()
-                    .verifyWith(
-                            getSigningKey()
-                    )
-                    .build()
-                    .parseSignedClaims(
-                            token
-                    );
+            parseClaims(token);
 
             return true;
 
@@ -61,15 +44,11 @@ public class OrderJwtUtil {
         }
     }
 
-    private Claims getClaims(
+    public Claims parseClaims(
             String token
     ) {
 
-        return Jwts.parser()
-                .verifyWith(
-                        getSigningKey()
-                )
-                .build()
+        return parser
                 .parseSignedClaims(
                         token
                 )
@@ -81,7 +60,7 @@ public class OrderJwtUtil {
     ) {
 
         Number userId =
-                getClaims(token)
+                parseClaims(token)
                         .get(
                                 "userId",
                                 Number.class
@@ -98,7 +77,7 @@ public class OrderJwtUtil {
             String token
     ) {
 
-        return getClaims(token)
+        return parseClaims(token)
                 .getSubject();
     }
 
@@ -107,7 +86,7 @@ public class OrderJwtUtil {
     ) {
 
         Object roles =
-                getClaims(token)
+                parseClaims(token)
                         .get("roles");
 
         if (roles instanceof List<?>) {

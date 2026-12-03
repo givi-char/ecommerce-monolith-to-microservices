@@ -40,6 +40,9 @@ HELP.md
 .env.local
 .env.*.local
 
+# Private database snapshots and VPA webhook keys
+database/backups/
+
 # Logs
 logs/
 *.log

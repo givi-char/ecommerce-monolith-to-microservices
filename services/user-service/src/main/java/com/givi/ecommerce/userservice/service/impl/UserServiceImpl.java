@@ -16,6 +16,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import com.givi.ecommerce.userservice.security.userdetails.CustomUserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +50,14 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public UserResponse getUserById(Long id) {
+        // JWT authentication loaded this account and its current roles from SQL
+        // in this request. Reuse that snapshot for a self-profile read only.
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.isAuthenticated()
+                && authentication.getPrincipal() instanceof CustomUserDetails principal
+                && id != null && id.equals(principal.getUser().getId())) {
+            return userMapper.toResponse(principal.getUser());
+        }
         User user = getUserOrThrow(id);
         return userMapper.toResponse(user);
     }
@@ -95,12 +104,13 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional
     public UserResponse updateUser(
             Long id,
             UpdateUserRequest request
     ) {
 
-        User user = getUserOrThrow(id);
+        User user = getUserForUpdate(id);
 
         if (request.getEmail() != null
                 && !request.getEmail()
@@ -133,6 +143,9 @@ public class UserServiceImpl implements UserService {
         }
 
         if (request.getStatus() != null) {
+            var authentication=SecurityContextHolder.getContext().getAuthentication();
+            if(authentication==null||authentication.getAuthorities().stream().noneMatch(a->"ROLE_ADMIN".equals(a.getAuthority())))
+                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"Only administrators may change account status");
             user.setStatus(
                     request.getStatus()
             );
@@ -145,8 +158,9 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional
     public void deleteUser(Long id) {
-        User user = getUserOrThrow(id);
+        User user = getUserForUpdate(id);
         userRepository.delete(user);
     }
 
@@ -156,7 +170,7 @@ public class UserServiceImpl implements UserService {
             Long userId
     ) {
 
-        User user = getUserOrThrow(userId);
+        User user = getUserForUpdate(userId);
 
         if (user.getStatus()
                 != UserStatus.ACTIVE) {
@@ -217,7 +231,7 @@ public class UserServiceImpl implements UserService {
             Long userId
     ) {
 
-        User user = getUserOrThrow(userId);
+        User user = getUserForUpdate(userId);
 
         if (user.getSellerStatus()
                 != SellerStatus.REQUESTED) {
@@ -258,7 +272,7 @@ public class UserServiceImpl implements UserService {
             String rejectionReason
     ) {
 
-        User user = getUserOrThrow(userId);
+        User user = getUserForUpdate(userId);
 
         if (user.getSellerStatus()
                 != SellerStatus.REQUESTED) {
@@ -298,7 +312,7 @@ public class UserServiceImpl implements UserService {
             String suspensionReason
     ) {
 
-        User user = getUserOrThrow(userId);
+        User user = getUserForUpdate(userId);
 
         if (user.getSellerStatus()
                 != SellerStatus.APPROVED) {
@@ -337,7 +351,7 @@ public class UserServiceImpl implements UserService {
             Long userId
     ) {
 
-        User user = getUserOrThrow(userId);
+        User user = getUserForUpdate(userId);
 
         if (user.getSellerStatus()
                 != SellerStatus.SUSPENDED) {
@@ -387,7 +401,7 @@ public class UserServiceImpl implements UserService {
             Long userId
     ) {
 
-        User user = getUserOrThrow(userId);
+        User user = getUserForUpdate(userId);
 
         user.setStatus(
                 UserStatus.ACTIVE
@@ -405,7 +419,7 @@ public class UserServiceImpl implements UserService {
             Long userId
     ) {
 
-        User user = getUserOrThrow(userId);
+        User user = getUserForUpdate(userId);
 
         user.setStatus(
                 UserStatus.INACTIVE
@@ -423,7 +437,7 @@ public class UserServiceImpl implements UserService {
             Long userId
     ) {
 
-        User user = getUserOrThrow(userId);
+        User user = getUserForUpdate(userId);
 
         user.setFailedLoginAttempts(0);
         user.setLockedUntil(null);
@@ -434,6 +448,9 @@ public class UserServiceImpl implements UserService {
         return userMapper.toResponse(updatedUser);
     }
 
+    private User getUserForUpdate(Long id) {
+        return userRepository.findForTokenUpdate(id).orElseThrow(()->new ResourceNotFoundException("User not found with id: "+id));
+    }
     private User getUserOrThrow(
             Long userId
     ) {

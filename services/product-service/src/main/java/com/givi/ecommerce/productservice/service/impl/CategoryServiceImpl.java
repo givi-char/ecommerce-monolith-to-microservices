@@ -5,11 +5,14 @@ import com.givi.ecommerce.productservice.mapper.CategoryMapper;
 import com.givi.ecommerce.productservice.repository.CategoryRepository;
 import com.givi.ecommerce.productservice.service.CategoryService;
 import org.springframework.stereotype.Service;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
 
 @Service
+@Transactional(readOnly = true)
 public class CategoryServiceImpl implements CategoryService {
 
     private final CategoryRepository categoryRepository;
@@ -24,6 +27,7 @@ public class CategoryServiceImpl implements CategoryService {
     }
 
     @Override
+    @Cacheable(cacheNames = "categoryLists", key = "'all'", sync = true)
     public List<CategoryResponse> getAllCategories() {
         return categoryRepository.findAll()
                 .stream()
@@ -32,6 +36,7 @@ public class CategoryServiceImpl implements CategoryService {
     }
 
     @Override
+    @Cacheable(cacheNames = "categoryDetails", key = "#id", unless = "#result == null")
     public Optional<CategoryResponse> getCategoryById(Long id) {
         return categoryRepository.findById(id)
                 .map(categoryMapper::toResponse);

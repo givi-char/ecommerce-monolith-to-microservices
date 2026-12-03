@@ -18,8 +18,10 @@ import lombok.Setter;
 public class ProductRequest {
 
     @NotBlank(message = "Product name is required")
+    @jakarta.validation.constraints.Size(max=200)
     private String name;
 
+    @jakarta.validation.constraints.Size(max=2000)
     private String description;
 
     @NotNull(message = "Price is required")
@@ -27,8 +29,10 @@ public class ProductRequest {
     private Money price;
 
     @NotBlank(message = "SKU is required")
+    @jakarta.validation.constraints.Size(max=100)
     private String sku;
 
+    @jakarta.validation.constraints.Size(max=500)
     private String imageUrl;
 
     @NotNull(message = "Product status is required")
@@ -42,5 +46,6 @@ public class ProductRequest {
     @Positive(message = "Brand id must be positive")
     private Long brandId;
 
+    @Positive
     private Long sellerUserId;
 }

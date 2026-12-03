@@ -7,10 +7,13 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 public interface ProductService {
+    Page<ProductResponse> searchProducts(String query,Pageable pageable);
 
     Page<ProductResponse> getAllProducts(Pageable pageable);
 
     ProductResponse getProductById(Long id);
+
+    ProductResponse getFreshProductById(Long id);
 
     ProductResponse createProduct(ProductRequest request);
 
